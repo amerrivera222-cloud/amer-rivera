@@ -92,7 +92,14 @@ async function loadTravels() {
     .select("*")
     .order("visited_on", { ascending: false })
     .limit(2);
-  if (error) { list.innerHTML = '<li class="empty-state">Could not load travels.</li>'; console.error(error); return; }
+  if (error) {
+    const message = document.createElement("li");
+    message.className = "empty-state";
+    message.textContent = `Could not load travels: ${error.message}`;
+    list.replaceChildren(message);
+    console.error(error);
+    return;
+  }
   if (!data.length) { list.innerHTML = '<li class="empty-state">No travels yet.</li>'; return; }
   renderTravels(data);
 }

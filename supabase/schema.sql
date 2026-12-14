@@ -21,6 +21,10 @@ create table if not exists messages (
 alter table travels enable row level security;
 alter table messages enable row level security;
 
+grant select on table public.travels to anon, authenticated;
+grant insert, update, delete on table public.travels to authenticated;
+grant insert on table public.messages to anon, authenticated;
+
 -- Anyone can read travels; only you (via dashboard) can edit them
 create policy "Public can read travels" on travels for select using (true);
 create policy "Authenticated users can add travels" on travels for insert

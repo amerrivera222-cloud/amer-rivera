@@ -10,6 +10,9 @@ const signOutButton = $("#signOutButton");
 const travelForm = $("#travelForm");
 const submitTravelButton = travelForm.querySelector('button[type="submit"]');
 const cancelEditButton = $("#cancelEditButton");
+const travelImageBucket = "travel-images";
+const maxTravelImageSize = 5 * 1024 * 1024;
+const allowedTravelImageTypes = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 let travelRecords = [];
 let editingTravelId = null;
 let travelsLoaded = false;
@@ -102,6 +105,16 @@ travelForm.addEventListener("submit", async (event) => {
 
   const status = $("#travelStatus");
   const isEditing = Boolean(editingTravelId);
+  const imageFile = travelForm.image_file.files[0];
+  if (imageFile && !allowedTravelImageTypes.has(imageFile.type)) {
+    status.textContent = "Choose a JPG, PNG, WebP, or GIF image.";
+    return;
+  }
+  if (imageFile && imageFile.size > maxTravelImageSize) {
+    status.textContent = "Image files must be 5 MB or smaller.";
+    return;
+  }
+
   const travel = {
     title: travelForm.title.value.trim(),
     location: travelForm.location.value.trim() || null,
@@ -109,15 +122,49 @@ travelForm.addEventListener("submit", async (event) => {
     image_url: travelForm.image_url.value.trim() || null,
     visited_on: travelForm.visited_on.value || null,
   };
+  let uploadedPath = null;
   isSavingTravel = true;
-  submitTravelButton.textContent = isEditing ? "Saving changes…" : "Adding travel…";
+  submitTravelButton.textContent = imageFile ? "Uploading image…" : isEditing ? "Saving changes…" : "Adding travel…";
   updateTravelFormState();
+
+  if (imageFile) {
+    const safeName = imageFile.name.replace(/[^a-zA-Z0-9._-]/g, "_") || "travel-image";
+    const uniqueId = crypto.randomUUID
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    uploadedPath = `${uniqueId}-${safeName}`;
+    const { error: uploadError } = await sb.storage
+      .from(travelImageBucket)
+      .upload(uploadedPath, imageFile, {
+        cacheControl: "3600",
+        contentType: imageFile.type,
+        upsert: false,
+      });
+
+    if (uploadError) {
+      uploadedPath = null;
+      isSavingTravel = false;
+      submitTravelButton.textContent = isEditing ? "Save changes" : "Add travel";
+      updateTravelFormState();
+      status.textContent = uploadError.message.toLowerCase().includes("bucket not found")
+        ? `Storage bucket "${travelImageBucket}" was not found. Run supabase/storage.sql in the Supabase project configured in js/config.js.`
+        : `Image upload failed: ${uploadError.message}`;
+      console.error(uploadError);
+      return;
+    }
+
+    travel.image_url = sb.storage.from(travelImageBucket).getPublicUrl(uploadedPath).data.publicUrl;
+  }
 
   const result = isEditing
     ? await sb.from("travels").update(travel).eq("id", editingTravelId)
     : await sb.from("travels").insert(travel);
 
   if (result.error) {
+    if (uploadedPath) {
+      const { error: cleanupError } = await sb.storage.from(travelImageBucket).remove([uploadedPath]);
+      if (cleanupError) console.error("Could not remove the uploaded image after the travel save failed.", cleanupError);
+    }
     isSavingTravel = false;
     submitTravelButton.textContent = isEditing ? "Save changes" : "Add travel";
     updateTravelFormState();
@@ -137,6 +184,13 @@ cancelEditButton.addEventListener("click", () => {
   $("#travelStatus").textContent = "";
 });
 
+travelForm.image_file.addEventListener("change", () => {
+  if (travelForm.image_file.files.length) travelForm.image_url.value = "";
+});
+travelForm.image_url.addEventListener("input", () => {
+  if (travelForm.image_url.value.trim()) travelForm.image_file.value = "";
+});
+
 async function loadTravels() {
   const container = $("#adminTravels");
   container.textContent = "Loading travels…";
@@ -149,8 +203,8 @@ async function loadTravels() {
     .order("visited_on", { ascending: false });
 
   if (error) {
-    container.textContent = "Could not load travels.";
-    $("#travelLimitNotice").textContent = "Could not check the travel count. Reload the page to try again.";
+    container.textContent = `Could not load travels: ${error.message}`;
+    $("#travelLimitNotice").textContent = `Could not check the travel count: ${error.message}`;
     console.error(error);
     return;
   }
