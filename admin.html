@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Travel Admin</title>
+  <meta name="robots" content="noindex" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="index.html"><span>Portfolio</span></a>
+    <nav>
+      <a href="index.html">View travels</a>
+      <button class="nav-button" id="signOutButton" type="button" hidden>Sign out</button>
+    </nav>
+  </header>
+
+  <main class="admin-main">
+    <section id="loginSection">
+      <h1>Travel Admin</h1>
+      <p class="muted">Sign in with an account created in Supabase Authentication.</p>
+      <form id="loginForm" class="admin-form">
+        <label>Email <input name="email" type="email" required autocomplete="email" /></label>
+        <label>Password <input name="password" type="password" required autocomplete="current-password" /></label>
+        <button type="submit">Sign in</button>
+        <p id="loginStatus" class="status" role="status"></p>
+      </form>
+    </section>
+
+    <section id="adminSection" hidden>
+      <div class="admin-heading">
+        <div>
+          <h1>Manage travels</h1>
+          <p class="muted">Edit the two places shown on your portfolio.</p>
+        </div>
+      </div>
+
+      <form id="travelForm" class="admin-form">
+        <label>Title <input name="title" required maxlength="200" placeholder="Island Hopping" /></label>
+        <label>Location <input name="location" maxlength="200" placeholder="Palawan, Philippines" /></label>
+        <label>Visit date <input name="visited_on" type="date" /></label>
+        <label>Image URL <input name="image_url" type="url" maxlength="2000" placeholder="https://example.com/photo.jpg" /></label>
+        <label>Description <textarea name="description" rows="5" maxlength="2000" placeholder="Write about this trip"></textarea></label>
+        <div class="admin-form-actions">
+          <button type="submit">Add travel</button>
+          <button class="secondary-action" id="cancelEditButton" type="button" hidden>Cancel edit</button>
+        </div>
+        <p id="travelLimitNotice" class="travel-limit-note muted" role="status">Loading existing travels…</p>
+        <p id="travelStatus" class="status" role="status"></p>
+      </form>
+
+      <h2>Existing travels</h2>
+      <div id="adminTravels" class="admin-travels"><p class="muted">Loading travels…</p></div>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>
